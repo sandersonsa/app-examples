@@ -1,0 +1,6 @@
+apiVersion: v2
+name: demo1
+description: Helm chart basico para deploy no Red Hat OpenShift (Deployment, Service e Route)
+type: application
+version: 0.1.0
+appVersion: "2.4"

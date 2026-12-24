@@ -1,0 +1,76 @@
+# Valores padrao (base) do chart demo1.
+# Helm carrega este arquivo automaticamente e aplica por cima
+# qualquer arquivo passado com -f (ex.: -f demo1/values-dev.yaml).
+
+# Ambiente/stage do deploy (ex.: "dev" ou "prd").
+# Na Route, TLS/edge e habilitado automaticamente apenas quando stage == "prd".
+stage: "dev"
+
+replicaCount: 1
+
+image:
+  # Imagem oficial Red Hat UBI (ja preparada para rodar sem root na porta 8080)
+  repository: registry.access.redhat.com/ubi9/httpd-24
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Variaveis de ambiente injetadas no container
+env:
+  - name: APP_ENV
+    value: "default"
+  - name: LOG_LEVEL
+    value: "info"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# Nao fixe runAsUser/fsGroup no OpenShift para que a SCC restricted-v2
+# atribua automaticamente um UID do range do namespace.
+podSecurityContext: {}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+service:
+  type: ClusterIP
+  port: 8080
+  targetPort: 8080
+
+route:
+  enabled: true
+  # Deixe vazio ("") para o OpenShift gerar automaticamente:
+  # <nome-da-route>-<namespace>.apps.<dominio-do-cluster>
+  host: ""
+  annotations: {}
+  # Configuracoes usadas apenas quando stage == "prd"
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

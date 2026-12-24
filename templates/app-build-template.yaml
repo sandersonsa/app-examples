@@ -1,0 +1,77 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: app-build-template
+  annotations:
+    openshift.io/display-name: "App Build Template (ImageStream + BuildConfig)"
+    description: "Template 1: Cria os objetos de build (ImageStream e BuildConfig Docker) da aplicacao no Red Hat OpenShift."
+    tags: "build,docker,imagestream,ci"
+labels:
+  app: ${APP_NAME}
+  app.kubernetes.io/name: ${APP_NAME}
+  team: ${TEAM_NAME}
+  stage: build
+
+objects:
+  - apiVersion: image.openshift.io/v1
+    kind: ImageStream
+    metadata:
+      name: ${APP_NAME}
+    spec:
+      lookupPolicy:
+        local: true
+
+  - apiVersion: build.openshift.io/v1
+    kind: BuildConfig
+    metadata:
+      name: ${APP_NAME}-build
+    spec:
+      runPolicy: Serial
+      successfulBuildsHistoryLimit: 3
+      failedBuildsHistoryLimit: 2
+      source:
+        type: Git
+        git:
+          uri: ${GIT_URI}
+          ref: ${GIT_REF}
+        contextDir: ${CONTEXT_DIR}
+      strategy:
+        type: Docker
+        dockerStrategy:
+          dockerfilePath: ${DOCKERFILE_PATH}
+      output:
+        to:
+          kind: ImageStreamTag
+          name: ${APP_NAME}:${IMAGE_TAG}
+      triggers:
+        - type: ConfigChange
+
+parameters:
+  - name: APP_NAME
+    displayName: "Nome da aplicacao"
+    description: "Nome base da aplicacao e do ImageStream (minusculo, formato DNS-1123)."
+    required: true
+  - name: TEAM_NAME
+    displayName: "Time responsavel"
+    description: "Label do time responsavel pela aplicacao."
+    value: "plataforma"
+  - name: GIT_URI
+    displayName: "URL do repositorio Git"
+    description: "URL HTTPS ou SSH do repositorio Git contendo o codigo-fonte e o Dockerfile."
+    required: true
+  - name: GIT_REF
+    displayName: "Branch ou tag Git"
+    description: "Branch, tag ou commit usado no build."
+    value: "main"
+  - name: CONTEXT_DIR
+    displayName: "Diretorio de contexto"
+    description: "Subdiretorio dentro do repositorio onde esta a aplicacao (deixe vazio para usar a raiz)."
+    value: ""
+  - name: DOCKERFILE_PATH
+    displayName: "Caminho do Dockerfile"
+    description: "Caminho do Dockerfile/Containerfile relativo ao CONTEXT_DIR."
+    value: "Dockerfile"
+  - name: IMAGE_TAG
+    displayName: "Tag da imagem"
+    description: "Tag atribuida a imagem gerada no ImageStream."
+    value: "latest"

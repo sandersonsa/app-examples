@@ -1,0 +1,165 @@
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: app-deploy-template
+  annotations:
+    openshift.io/display-name: "App Deploy Template (Deployment + Service + Route)"
+    description: "Template 2: Implanta a aplicacao (Deployment, Service e Route) no Red Hat OpenShift a partir da imagem gerada no namespace de build."
+    tags: "deploy,deployment,service,route"
+labels:
+  app: ${APP_NAME}
+  app.kubernetes.io/name: ${APP_NAME}
+  team: ${TEAM_NAME}
+  stage: ${STAGE}
+
+objects:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: ${APP_NAME}
+      annotations:
+        # Conecta o Deployment ao ImageStreamTag para rollout automatico a cada novo build
+        image.openshift.io/triggers: >-
+          [{"from":{"kind":"ImageStreamTag","name":"${APP_NAME}:${IMAGE_TAG}","namespace":"${BUILD_NAMESPACE}"},"fieldPath":"spec.template.spec.containers[?(@.name==\"${APP_NAME}\")].image"}]
+    spec:
+      replicas: ${{REPLICAS}}
+      revisionHistoryLimit: 5
+      selector:
+        matchLabels:
+          app: ${APP_NAME}
+      template:
+        metadata:
+          labels:
+            app: ${APP_NAME}
+            app.kubernetes.io/name: ${APP_NAME}
+            team: ${TEAM_NAME}
+            stage: ${STAGE}
+        spec:
+          serviceAccountName: ${SERVICE_ACCOUNT}
+          containers:
+            - name: ${APP_NAME}
+              image: image-registry.openshift-image-registry.svc:5000/${BUILD_NAMESPACE}/${APP_NAME}:${IMAGE_TAG}
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: APP_ENV
+                  value: ${STAGE}
+                - name: PORT
+                  value: "${APP_PORT}"
+              ports:
+                - name: http
+                  containerPort: ${{APP_PORT}}
+                  protocol: TCP
+              # Compativel com a SCC restricted-v2 do OpenShift (nao fixa runAsUser/fsGroup)
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop:
+                    - ALL
+                seccompProfile:
+                  type: RuntimeDefault
+              readinessProbe:
+                tcpSocket:
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+              livenessProbe:
+                tcpSocket:
+                  port: http
+                initialDelaySeconds: 15
+                periodSeconds: 20
+              resources:
+                requests:
+                  cpu: ${CPU_REQUEST}
+                  memory: ${MEMORY_REQUEST}
+                limits:
+                  cpu: ${CPU_LIMIT}
+                  memory: ${MEMORY_LIMIT}
+
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: ${APP_NAME}
+    spec:
+      type: ClusterIP
+      selector:
+        app: ${APP_NAME}
+      ports:
+        - name: http
+          port: ${{APP_PORT}}
+          targetPort: http
+          protocol: TCP
+
+  - apiVersion: route.openshift.io/v1
+    kind: Route
+    metadata:
+      name: ${APP_NAME}
+    spec:
+      to:
+        kind: Service
+        name: ${APP_NAME}
+        weight: 100
+      port:
+        targetPort: http
+      tls:
+        termination: ${TLS_TERMINATION}
+        insecureEdgeTerminationPolicy: ${INSECURE_EDGE_POLICY}
+      wildcardPolicy: None
+
+parameters:
+  - name: APP_NAME
+    displayName: "Nome da aplicacao"
+    description: "Mesmo nome usado no Template de Build (minusculo, formato DNS-1123)."
+    required: true
+  - name: BUILD_NAMESPACE
+    displayName: "Namespace de build"
+    description: "Namespace onde o ImageStream foi criado pelo Template de Build."
+    required: true
+  - name: TEAM_NAME
+    displayName: "Time responsavel"
+    description: "Label do time responsavel pela aplicacao."
+    value: "plataforma"
+  - name: STAGE
+    displayName: "Ambiente/stage"
+    description: "Identificador do ambiente (ex.: dev, hml, prd). Injetado tambem em APP_ENV."
+    value: "dev"
+  - name: IMAGE_TAG
+    displayName: "Tag da imagem"
+    description: "Tag da imagem a ser implantada a partir do ImageStream."
+    value: "latest"
+  - name: REPLICAS
+    displayName: "Replicas"
+    description: "Numero de replicas do Deployment (inteiro)."
+    value: "1"
+  - name: APP_PORT
+    displayName: "Porta da aplicacao"
+    description: "Porta exposta pelo container e pelo Service (inteiro, padrao OpenShift: 8080)."
+    value: "8080"
+  - name: SERVICE_ACCOUNT
+    displayName: "ServiceAccount"
+    description: "ServiceAccount usada pelo pod (precisa de system:image-puller no BUILD_NAMESPACE)."
+    value: "default"
+  - name: CPU_REQUEST
+    displayName: "CPU Request"
+    description: "Requisicao minima de CPU."
+    value: "50m"
+  - name: MEMORY_REQUEST
+    displayName: "Memory Request"
+    description: "Requisicao minima de memoria."
+    value: "64Mi"
+  - name: CPU_LIMIT
+    displayName: "CPU Limit"
+    description: "Limite maximo de CPU."
+    value: "500m"
+  - name: MEMORY_LIMIT
+    displayName: "Memory Limit"
+    description: "Limite maximo de memoria."
+    value: "256Mi"
+  - name: TLS_TERMINATION
+    displayName: "TLS Termination da Route"
+    description: "Tipo de terminacao TLS na Route (edge, passthrough ou reencrypt)."
+    value: "edge"
+  - name: INSECURE_EDGE_POLICY
+    displayName: "Politica HTTP na Route"
+    description: "Comportamento para requisicoes HTTP quando TLS edge esta ativo (Redirect, Allow ou None)."
+    value: "Redirect"

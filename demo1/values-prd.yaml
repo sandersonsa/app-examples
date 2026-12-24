@@ -1,0 +1,32 @@
+# Overrides para o ambiente de PRODUCAO (prd)
+# Exemplo de uso:
+#   helm upgrade --install demo1-prd ./demo1 -f ./demo1/values-prd.yaml -n app-prd --create-namespace
+
+stage: "prd"
+
+replicaCount: 3
+
+image:
+  # Em producao, troque "latest" por uma tag fixa/versionada real do seu registry
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+env:
+  - name: APP_ENV
+    value: "prd"
+  - name: LOG_LEVEL
+    value: "warn"
+
+route:
+  host: "demo1.apps.seu-cluster.example.com"
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

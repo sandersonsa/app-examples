@@ -1,0 +1,14 @@
+Release "{{ .Release.Name }}" instalada no namespace "{{ .Release.Namespace }}"!
+
+Verifique os recursos criados:
+  oc get deployment,svc,route -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+{{- if .Values.route.enabled }}
+
+URL da Route:
+  oc get route {{ include "demo1.fullname" . }} -n {{ .Release.Namespace }} -o jsonpath='{.spec.host}{"\n"}'
+{{- else }}
+
+Para acessar localmente sem Route:
+  oc port-forward -n {{ .Release.Namespace }} svc/{{ include "demo1.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+{{- end }}

@@ -1,0 +1,28 @@
+# Overrides para o ambiente de DESENVOLVIMENTO (dev)
+# Exemplo de uso:
+#   helm upgrade --install demo1-dev ./demo1 -f ./demo1/values-dev.yaml -n app-dev --create-namespace
+
+stage: "dev"
+
+replicaCount: 1
+
+image:
+  tag: "latest"
+
+env:
+  - name: APP_ENV
+    value: "dev"
+  - name: LOG_LEVEL
+    value: "debug"
+
+route:
+  # Deixe vazio para geracao automatica ou informe o host do cluster
+  host: "demo1-dev.apps.seu-cluster.example.com"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 150m
+    memory: 128Mi
